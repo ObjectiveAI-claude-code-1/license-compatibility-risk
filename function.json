@@ -1,6 +1,6 @@
 {
   "type": "scalar.function",
-  "description": "Evaluates the legal compatibility risk between a software library and the project that intends to adopt it. Returns a normalized 0-1 score where 0 indicates disqualifying license risk (e.g., GPL for proprietary project, AGPL for SaaS, no license, conflicting declarations) and 1 indicates very low risk (permissive license, clear declarations, no copyleft dependencies, compatible with project type).",
+  "description": "Evaluates license compatibility risk between a software library and a consuming project. Returns 0-1 where 0=disqualifying risk (GPL for proprietary, AGPL for SaaS, no license) and 1=very low risk (permissive license, clear declarations, clean dependencies).",
   "input_schema": {
     "type": "object",
     "description": "Input for evaluating license compatibility risk between a library and a project",
