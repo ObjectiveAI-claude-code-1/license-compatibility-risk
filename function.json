@@ -1,0 +1,241 @@
+{
+  "type": "scalar.function",
+  "description": "Evaluates the legal compatibility risk between a software library and the project that intends to adopt it. Returns a normalized 0-1 score where 0 indicates disqualifying license risk (e.g., GPL for proprietary project, AGPL for SaaS, no license, conflicting declarations) and 1 indicates very low risk (permissive license, clear declarations, no copyleft dependencies, compatible with project type).",
+  "input_schema": {
+    "type": "object",
+    "description": "Input for evaluating license compatibility risk between a library and a project",
+    "properties": {
+      "library_item": {
+        "anyOf": [
+          {
+            "type": "string",
+            "description": "Text description of the library: its name, declared license, SPDX identifier, dependency information, or licensing situation summary"
+          },
+          {
+            "type": "image",
+            "description": "Image of license file, package registry entry, dependency tree, or licensing documentation"
+          },
+          {
+            "type": "audio",
+            "description": "Audio description of the library and its licensing situation"
+          },
+          {
+            "type": "video",
+            "description": "Video walkthrough of library licensing, dependency tree, or licensing complexity"
+          },
+          {
+            "type": "array",
+            "description": "Composite multimodal input combining text, image, audio, and/or video to describe the library",
+            "minItems": 1,
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "image"
+                },
+                {
+                  "type": "audio"
+                },
+                {
+                  "type": "video"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "project_context": {
+        "type": "object",
+        "description": "The project context that determines license compatibility",
+        "properties": {
+          "project_type": {
+            "type": "string",
+            "description": "Project category: proprietary/commercial, open-source, internal-only, or academic",
+            "enum": [
+              "proprietary",
+              "open-source",
+              "internal-only",
+              "academic"
+            ]
+          },
+          "project_license": {
+            "type": "string",
+            "description": "If open-source project, the project's own license (e.g., MIT, GPL-3.0, Apache-2.0)"
+          },
+          "platform_commitment": {
+            "type": "string",
+            "description": "How the project is distributed: binary executable, SaaS service, embedded hardware, or internal-only",
+            "enum": [
+              "binary-distribution",
+              "saas",
+              "embedded-hardware",
+              "internal-use"
+            ]
+          },
+          "project_maturity": {
+            "type": "string",
+            "description": "Project lifecycle stage: early exploration, active development, or production. Impacts urgency and severity.",
+            "enum": [
+              "exploration",
+              "active-development",
+              "production"
+            ]
+          },
+          "criticality": {
+            "type": "string",
+            "description": "How critical is this library to core functionality: peripheral utility, moderately important, or core to product",
+            "enum": [
+              "peripheral",
+              "moderate",
+              "core"
+            ]
+          },
+          "compliance_requirements": {
+            "type": "array",
+            "description": "Optional: industry or regulatory compliance requirements (e.g., defense, healthcare-hipaa, finance-soc2, government)",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "project_type",
+          "platform_commitment",
+          "project_maturity",
+          "criticality"
+        ]
+      }
+    },
+    "required": [
+      "library_item",
+      "project_context"
+    ]
+  },
+  "tasks": [
+    {
+      "type": "vector.completion",
+      "messages": {
+        "$starlark": "base_messages = [{'role': 'system', 'content': [{'type': 'text', 'text': 'You are an expert software licensing attorney. Evaluate PRIMARY LICENSE COMPATIBILITY between a software library and the project adopting it. Context: GPL/AGPL disqualify proprietary projects and SaaS. Permissive (MIT/BSD/Apache) broadly compatible. LGPL requires dynamic linking. No license means all rights reserved. Custom carries unpredictable risk. Consider project criticality and regulatory requirements.'}]}]\n\nif type(input['library_item']) == 'list':\n  content_parts = [{'type': 'text', 'text': 'Library details provided below:\\n'}]\n  for item in input['library_item']:\n    if type(item) == 'string':\n      content_parts.append({'type': 'text', 'text': item})\n    else:\n      content_parts.append(item)\n  content_parts.append({'type': 'text', 'text': '\\n\\nProject Type: ' + input['project_context']['project_type'] + '\\nDistribution: ' + input['project_context']['platform_commitment'] + '\\nCriticality: ' + input['project_context']['criticality']})\nelif type(input['library_item']) == 'string':\n  content_parts = [{'type': 'text', 'text': '\\n\\nLibrary: ' + input['library_item'] + '\\n\\nProject Type: ' + input['project_context']['project_type'] + '\\nDistribution: ' + input['project_context']['platform_commitment'] + '\\nCriticality: ' + input['project_context']['criticality']}]\nelse:\n  content_parts = [input['library_item'], {'type': 'text', 'text': '\\n\\nProject Type: ' + input['project_context']['project_type'] + '\\nDistribution: ' + input['project_context']['platform_commitment'] + '\\nCriticality: ' + input['project_context']['criticality']}]\n\nbase_messages.append({'role': 'user', 'content': content_parts})\nbase_messages"
+      },
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "DISQUALIFYING: License fundamentally conflicts with project constraints"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "SEVERE RISK: Serious legal exposure; requires legal counsel review"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "SIGNIFICANT RISK: Usable but requires careful legal analysis and architectural choices"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "MODERATE RISK: Probably compatible with some concerns and compliance burden"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGHLY COMPATIBLE: Clearly compatible with project licensing model"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][0] * 0.0 + output['scores'][1] * 0.25 + output['scores'][2] * 0.5 + output['scores'][3] * 0.75 + output['scores'][4] * 1.0"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": {
+        "$starlark": "base_messages = [{'role': 'system', 'content': [{'type': 'text', 'text': 'You are an expert in software licensing and transitive dependencies. Evaluate TRANSITIVE DEPENDENCY CONTAMINATION RISK - whether the library\\'s dependency tree contains copyleft licenses that could propagate incompatible obligations to consuming projects.\\n\\nKey considerations:\\n- Direct GPL/AGPL runtime dependencies cause immediate contamination\\n- Deep transitive copyleft dependencies create invisible risk\\n- Build-time or development-only copyleft dependencies do NOT contaminate\\n- Library\\'s license hygiene matters: does maintainer manage transitive licensing?\\n- Unclear linking patterns increase uncertainty\\n\\nRemember: A MIT library depending on GPL = GPL risk propagates to consumers'}]}]\n\nif type(input['library_item']) == 'list':\n  content_parts = [{'type': 'text', 'text': 'Library details provided below:\\n'}]\n  for item in input['library_item']:\n    if type(item) == 'string':\n      content_parts.append({'type': 'text', 'text': item})\n    else:\n      content_parts.append(item)\n  content_parts.append({'type': 'text', 'text': '\\n\\nProject uses this library for: ' + input['project_context']['criticality'] + ' functionality'})\nelif type(input['library_item']) == 'string':\n  content_parts = [{'type': 'text', 'text': 'Library: ' + input['library_item'] + '\\n\\nProject uses this library for: ' + input['project_context']['criticality'] + ' functionality'}]\nelse:\n  content_parts = [input['library_item'], {'type': 'text', 'text': '\\n\\nProject uses this library for: ' + input['project_context']['criticality'] + ' functionality'}]\n\nbase_messages.append({'role': 'user', 'content': content_parts})\nbase_messages"
+      },
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "SEVERE CONTAMINATION: Direct or probable GPL/AGPL in runtime dependencies"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "SIGNIFICANT CONTAMINATION: Copyleft in runtime context; unclear linking patterns"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "MODERATE CONTAMINATION: Some copyleft present but possibly non-contaminating"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "LOW CONTAMINATION: Minimal exposure; copyleft limited to build/test contexts"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "CLEAN DEPENDENCY TREE: No copyleft licenses in transitive runtime dependencies"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][0] * 0.0 + output['scores'][1] * 0.25 + output['scores'][2] * 0.5 + output['scores'][3] * 0.75 + output['scores'][4] * 1.0"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": {
+        "$starlark": "base_messages = [{'role': 'system', 'content': [{'type': 'text', 'text': 'You are an expert in software licensing governance and legal compliance. Evaluate LICENSE CLARITY, CONSISTENCY, AND STABILITY - assessing not just what the license says, but how clearly and reliably it says it.\\n\\nKey considerations:\\n- Declaration consistency: LICENSE file, package manifest, registry, headers, README\\n- License stability: Has it changed recently? Was change clean or contested?\\n- Copyright ownership clarity: Single maintainer? Contributions with/without CLA?\\n- Dual-licensing clarity: Are commercial terms public and clear?\\n- Uncertainty itself is risk: ambiguous licenses score lower than clear ones\\n\\nPhilosophy: Uncertainty = Risk. Contradictory declarations or contested changes are red flags'}]}]\n\nif type(input['library_item']) == 'list':\n  content_parts = [{'type': 'text', 'text': 'Library details provided below:\\n'}]\n  for item in input['library_item']:\n    if type(item) == 'string':\n      content_parts.append({'type': 'text', 'text': item})\n    else:\n      content_parts.append(item)\n  content_parts.append({'type': 'text', 'text': '\\n\\nRisk Sensitivity: ' + input['project_context']['project_maturity'] + ' / ' + input['project_context']['project_type']})\nelif type(input['library_item']) == 'string':\n  content_parts = [{'type': 'text', 'text': 'Library: ' + input['library_item'] + '\\n\\nRisk Sensitivity: ' + input['project_context']['project_maturity'] + ' / ' + input['project_context']['project_type']}]\nelse:\n  content_parts = [input['library_item'], {'type': 'text', 'text': '\\n\\nRisk Sensitivity: ' + input['project_context']['project_maturity'] + ' / ' + input['project_context']['project_type']}]\n\nbase_messages.append({'role': 'user', 'content': content_parts})\nbase_messages"
+      },
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "SEVERE CLARITY ISSUES: Contradictory declarations or severe stability problems"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "SIGNIFICANT AMBIGUITY: Conflicting declarations or recent contested license changes"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "MODERATE CLARITY CONCERNS: Minor inconsistencies or recent but clean license change"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "GENERALLY CLEAR: Mostly consistent declarations; stable history with minor anomalies"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "EXEMPLARY CLARITY: Perfect consistency across declarations; stable history; clear ownership"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][0] * 0.0 + output['scores'][1] * 0.25 + output['scores'][2] * 0.5 + output['scores'][3] * 0.75 + output['scores'][4] * 1.0"
+      }
+    }
+  ]
+}
